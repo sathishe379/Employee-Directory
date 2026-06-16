@@ -1,28 +1,46 @@
 namespace EmployeeApi.Models;
 
+
+
 public class Employee
 {
-   
-
-    // int      
     public int Id { get; set; }
 
-    // string   
-    public string Name { get; set; } = string.Empty;
+    
+    private string _name = string.Empty;
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                throw new ArgumentException("Name cannot be empty");
+            _name = value;
+        }
+    }
 
-    // string?   
     public string? Email { get; set; }
 
-    // decimal  
-    public decimal Salary { get; set; }
+   
+    private decimal _salary;
+    public decimal Salary
+    {
+        get => _salary;
+        set
+        {
+            if (value < 0)
+                throw new ArgumentException("Salary cannot be negative");
+            _salary = value;
+        }
+    }
 
-    // bool      
     public bool IsActive { get; set; }
-
-    // DateTime  
     public DateTime JoiningDate { get; set; }
-
-    // enum     
     public Department Department { get; set; }
-    
+
+   
+    public virtual string GetRole() => "Employee";
+
+   
+    public virtual decimal CalculateBonus() => Salary * 0.10m; 
 }

@@ -1,3 +1,4 @@
+using EmployeeApi.Delegates;
 using EmployeeApi.Interfaces;
 using EmployeeApi.Models;
 using EmployeeApi.Services;
@@ -6,10 +7,19 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 
-//   IEmployeeService, give EmployeeService" =====
-// This is called Dependency Injection (DI)
-// Singleton = one shared instance for the entire app
-builder.Services.AddSingleton<IEmployeeService, EmployeeService>();
+
+
+builder.Services.AddSingleton<IEmployeeService>(sp =>
+{
+    var service = new EmployeeService();
+
+   
+    service.OnEmployeeAction(EmployeeNotifications.LogToConsole);
+    service.OnEmployeeAction(EmployeeNotifications.SendEmailNotification);
+    service.OnEmployeeAction(EmployeeNotifications.AuditTrail);
+
+    return service;
+});
 
 var app = builder.Build();
 
@@ -25,12 +35,11 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 
-// GET all employees
+
 app.MapGet("/employees", (IEmployeeService service) =>
     service.GetAll())
     .WithName("GetAllEmployees");
 
-// GET employee by id
 app.MapGet("/employees/{id}", (int id, IEmployeeService service) =>
 {
     var employee = service.GetById(id);
@@ -38,7 +47,7 @@ app.MapGet("/employees/{id}", (int id, IEmployeeService service) =>
 })
 .WithName("GetEmployeeById");
 
-// POST create new employee
+
 app.MapPost("/employees", (Employee employee, IEmployeeService service) =>
 {
     var created = service.Add(employee);
@@ -46,7 +55,6 @@ app.MapPost("/employees", (Employee employee, IEmployeeService service) =>
 })
 .WithName("CreateEmployee");
 
-// PUT update employee
 app.MapPut("/employees/{id}", (int id, Employee employee, IEmployeeService service) =>
 {
     var updated = service.Update(id, employee);
@@ -54,11 +62,26 @@ app.MapPut("/employees/{id}", (int id, Employee employee, IEmployeeService servi
 })
 .WithName("UpdateEmployee");
 
-// DELETE employee
+
 app.MapDelete("/employees/{id}", (int id, IEmployeeService service) =>
 {
     return service.Delete(id) ? Results.NoContent() : Results.NotFound();
 })
 .WithName("DeleteEmployee");
+
+
+
+app.MapGet("/employees/roles", (IEmployeeService service) =>
+    service.GetRolesAndBonuses())
+    .WithName("GetRolesAndBonuses");
+
+
+app.MapGet("/employees/high-salary", (IEmployeeService service) =>
+    service.Filter(e => e.Salary > 80000))      
+    .WithName("GetHighSalaryEmployees");
+
+app.MapGet("/employees/department/{dept}", (Department dept, IEmployeeService service) =>
+    service.Filter(e => e.Department == dept))    
+    .WithName("GetByDepartment");
 
 app.Run();
