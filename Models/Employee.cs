@@ -1,13 +1,19 @@
 namespace EmployeeApi.Models;
 
-
-
+// CLASS = Blueprint for creating objects
+// JS: class Employee { } — same idea, C# adds type safety
 public class Employee
 {
-    public int Id { get; set; }
+    // ─── DATA TYPES ───
+    // C# requires a type for every variable (JS: let x = anything)
 
-    
-    private string _name = string.Empty;
+    public int Id { get; set; }                 // int = whole number (JS: number)
+
+    // ─── ENCAPSULATION ───
+    // Hide data (private) + control access (public property with validation)
+    // JS: like useState() — can't set state directly, must go through setter
+
+    private string _name = string.Empty;        // private = only this class can access
     public string Name
     {
         get => _name;
@@ -15,14 +21,13 @@ public class Employee
         {
             if (string.IsNullOrWhiteSpace(value))
                 throw new ArgumentException("Name cannot be empty");
-            _name = value;
+            _name = value;                      // only valid data gets in
         }
     }
 
-    public string? Email { get; set; }
+    public string? Email { get; set; }          // ? = can be null (JS: everything is nullable)
 
-   
-    private decimal _salary;
+    private decimal _salary;                    // decimal = precise money type (JS number = float, imprecise!)
     public decimal Salary
     {
         get => _salary;
@@ -34,13 +39,15 @@ public class Employee
         }
     }
 
-    public bool IsActive { get; set; }
-    public DateTime JoiningDate { get; set; }
-    public Department Department { get; set; }
+    public bool IsActive { get; set; }          // bool = true/false (same as JS)
+    public DateTime JoiningDate { get; set; }   // DateTime = date+time (JS: new Date())
+    public Department Department { get; set; }  // enum = fixed set of values (see Department.cs)
 
-   
+    // ─── POLYMORPHISM ───
+    // virtual = "child classes CAN override this method"
+    // JS: no keyword needed, you just redefine the method
+
     public virtual string GetRole() => "Employee";
 
-   
-    public virtual decimal CalculateBonus() => Salary * 0.10m; 
+    public virtual decimal CalculateBonus() => Salary * 0.10m;  // 10% default bonus
 }
