@@ -12,7 +12,7 @@ public delegate void EmployeeActionHandler(Employee employee, string action);
 // STATIC CLASS = utility container, cannot be instantiated (no "new")
 // JS: like a module with exported functions (no class instance needed)
 // All 3 methods match the delegate signature → can subscribe via +=
-public static class EmployeeNotifications
+public static class EmployeeNotifications 
 {
     // Handler #1: logs to console
     public static void LogToConsole(Employee employee, string action)
