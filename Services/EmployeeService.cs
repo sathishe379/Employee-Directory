@@ -6,6 +6,23 @@ namespace EmployeeApi.Services;
 
 // CLASS implements INTERFACE — must provide all methods from IEmployeeService
 // JS: class EmployeeService implements IEmployeeService { }
+
+// ╔═══════════════════════════════════════════════════════════════════╗
+// ║  ASYNC/AWAIT Implementation Patterns                             ║
+// ║                                                                   ║
+// ║  Pattern 1: Task.FromResult(value)                                ║
+// ║  → Wraps a sync result in a Task (no actual async work)           ║
+// ║  → Use when: data is in-memory, no I/O needed                     ║
+// ║  → JS: Promise.resolve(value)                                     ║
+// ║                                                                   ║
+// ║  Pattern 2: async + await                                         ║
+// ║  → Real async — thread released during await                      ║
+// ║  → Use when: calling DB, HTTP, file system                        ║
+// ║  → JS: async function() { return await fetch(...) }               ║
+// ║                                                                   ║
+// ║  This service uses Pattern 1 (in-memory data).                    ║
+// ║  When you swap to Entity Framework, change to Pattern 2.          ║
+// ╚═══════════════════════════════════════════════════════════════════╝
 public class EmployeeService : IEmployeeService
 {
     // ENCAPSULATION: private = only this class can access, readonly = can't reassign
@@ -112,13 +129,26 @@ public class EmployeeService : IEmployeeService
         });
     }
 
-    // => is shorthand for { return ...; }  (JS: arrow function)
-    public List<Employee> GetAll() => _employees;
+    // Task.FromResult() = JS Promise.resolve() — wrap sync value in a Task
+    // WHY: Interface requires Task<T>, but we have no I/O to await
+    // WHEN YOU ADD A DATABASE: replace with "return await _db.Employees.ToListAsync();"
+    public Task<List<Employee>> GetAllAsync() => Task.FromResult(_employees);
 
     // FirstOrDefault = find first match or null (JS: .find())
-    public Employee? GetById(int id) => _employees.FirstOrDefault(e => e.Id == id);
+    // Task.FromResult wraps the sync result for the async interface
+    public Task<Employee?> GetByIdAsync(int id) =>
+        Task.FromResult(_employees.FirstOrDefault(e => e.Id == id));
 
-    public Employee Add(Employee employee)
+    // ─── WITH DATABASE (future): ───────────────────────────────────
+    // public async Task<Employee?> GetByIdAsync(int id)
+    // {
+    //     return await _db.Employees.FindAsync(id);
+    //     //     ^^^^^ thread RELEASED here, resumes when DB responds
+    //     //     JS: const emp = await db.query("SELECT * WHERE id = ?", [id])
+    // }
+    // ────────────────────────────────────────────────────────────────
+
+    public Task<Employee> AddAsync(Employee employee)
     {
         employee.Id = _employees.Count > 0 ? _employees.Max(e => e.Id) + 1 : 1;
         _employees.Add(employee);
@@ -126,13 +156,17 @@ public class EmployeeService : IEmployeeService
         // DELEGATE: ?. = only call if not null, fires ALL subscribed handlers
         _actionHandler?.Invoke(employee, "CREATED");
 
-        return employee;
+        return Task.FromResult(employee);
+        // WITH DATABASE: await _db.Employees.AddAsync(employee);
+        //                await _db.SaveChangesAsync();
     }
 
-    public Employee? Update(int id, Employee updated)
+    public Task<Employee?> UpdateAsync(int id, Employee updated)
     {
-        var employee = GetById(id);         // var = type inference (like TS auto-infer)
-        if (employee is null) return null;
+        var employee = _employees.FirstOrDefault(e => e.Id == id);
+        if (employee is null) return Task.FromResult<Employee?>(null);
+        // Task.FromResult<Employee?>(null) — must specify type when returning null
+        // JS: return Promise.resolve(null)
 
         // ENCAPSULATION: these go through validated setters
         employee.Name = updated.Name;
@@ -143,27 +177,27 @@ public class EmployeeService : IEmployeeService
 
         _actionHandler?.Invoke(employee, "UPDATED");
 
-        return employee;
+        return Task.FromResult<Employee?>(employee);
     }
 
-    public bool Delete(int id)
+    public Task<bool> DeleteAsync(int id)
     {
-        var employee = GetById(id);
-        if (employee is null) return false;
+        var employee = _employees.FirstOrDefault(e => e.Id == id);
+        if (employee is null) return Task.FromResult(false);
 
         _employees.Remove(employee);
 
         _actionHandler?.Invoke(employee, "DELETED");
 
-        return true;
+        return Task.FromResult(true);
     }
 
     // POLYMORPHISM: GetRole() and CalculateBonus() return different results
     // per type — no if/else needed, C# picks the right override automatically
-    public List<object> GetRolesAndBonuses()
+    public Task<List<object>> GetRolesAndBonusesAsync()
     {
         // Select = JS .map(), anonymous type new { } = JS object literal { }
-        return _employees.Select(e => new
+        var result = _employees.Select(e => new
         {
             e.Id,
             e.Name,
@@ -172,13 +206,15 @@ public class EmployeeService : IEmployeeService
             e.Salary,
             Bonus = e.CalculateBonus()       // POLYMORPHISM — different formula per type
         }).ToList<object>();
+
+        return Task.FromResult(result);
     }
 
     // DELEGATE: Func<Employee, bool> = a function parameter (JS: (e) => boolean)
     // Where = JS .filter()
-    public List<Employee> Filter(Func<Employee, bool> predicate)
+    public Task<List<Employee>> FilterAsync(Func<Employee, bool> predicate)
     {
-        return _employees.Where(predicate).ToList();
+        return Task.FromResult(_employees.Where(predicate).ToList());
     }
 
     // DELEGATE: += adds handler to chain — multiple handlers fire in order

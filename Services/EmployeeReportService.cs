@@ -46,9 +46,19 @@ public class EmployeeReportService : IEmployeeReportService
     //     }))
     //
     // C# LINQ does this in a clean chain:
-    public List<object> GetDepartmentSummary()
+
+    // ╔═══════════════════════════════════════════════════════════════╗
+    // ║  async Task<T> = JS async function(): Promise<T>            ║
+    // ║  await = "pause here, release thread, resume when done"      ║
+    // ║  JS: const employees = await service.getAll()                ║
+    // ║  C#: var employees = await _employeeService.GetAllAsync()    ║
+    // ╚═══════════════════════════════════════════════════════════════╝
+    public async Task<List<object>> GetDepartmentSummaryAsync()
     {
-        return _employeeService.GetAll()
+        // await = pause and get the result from the Task (like JS await on Promise)
+        var employees = await _employeeService.GetAllAsync();
+
+        return employees
 
             // GroupBy = JS Object.groupBy()
             // Returns IEnumerable<IGrouping<Department, Employee>>
@@ -76,11 +86,11 @@ public class EmployeeReportService : IEmployeeReportService
     // ─────────────────────────────────────────────────────────────────
     // 2. Custom Range Grouping (salary bands)
     // ─────────────────────────────────────────────────────────────────
-    // No direct JS equivalent — you'd need a complex reduce
-    // C# LINQ makes this clean with a helper function in GroupBy
-    public List<object> GetSalaryDistribution()
+    public async Task<List<object>> GetSalaryDistributionAsync()
     {
-        return _employeeService.GetAll()
+        var employees = await _employeeService.GetAllAsync();
+
+        return employees
 
             // GroupBy with a COMPUTED KEY — group by salary range
             // JS: you'd do something like:
@@ -109,26 +119,20 @@ public class EmployeeReportService : IEmployeeReportService
     // 3. OrderByDescending + Take (Top N)
     // ─────────────────────────────────────────────────────────────────
     // JS: employees.sort((a, b) => b.salary - a.salary).slice(0, count)
-    // C#: LINQ version — non-mutating (JS .sort() mutates the array!)
-    public List<object> GetTopEarners(int count)
+    public async Task<List<object>> GetTopEarnersAsync(int count)
     {
-        return _employeeService.GetAll()
+        var employees = await _employeeService.GetAllAsync();
 
-            // OrderByDescending = sort high→low (non-mutating, returns new sequence)
-            // JS .sort() MUTATES the original array — C# LINQ never mutates!
+        return employees
             .OrderByDescending(e => e.Salary)
-
-            // Take = JS .slice(0, count) — get first N items
             .Take(count)
-
-            // Select = JS .map() — shape the output
             .Select(e => new
             {
                 e.Id,
                 e.Name,
                 e.Salary,
                 Department = e.Department.ToString(),
-                Role = e.GetRole()                     // POLYMORPHISM in LINQ
+                Role = e.GetRole()
             })
             .ToList<object>();
     }
@@ -136,33 +140,19 @@ public class EmployeeReportService : IEmployeeReportService
     // ─────────────────────────────────────────────────────────────────
     // 4. Dynamic Where Chaining (flexible search)
     // ─────────────────────────────────────────────────────────────────
-    // This is WHERE LINQ shines vs JS:
-    // You can BUILD a query step by step, adding .Where() conditionally
-    //
-    // JS: you'd chain .filter() calls or build a complex predicate:
-    //   let result = employees;
-    //   if (name) result = result.filter(e => e.name.includes(name));
-    //   if (dept) result = result.filter(e => e.department === dept);
-    //
-    // C# LINQ: same pattern, but with DEFERRED EXECUTION
-    // Nothing actually runs until .ToList() at the end!
-    public List<Employee> SearchEmployees(string? name, Department? dept, decimal? minSalary, bool? isActive)
+    // async + await: first get data from service, then filter in-memory
+    // WITH DATABASE: the Where() would translate to SQL WHERE clauses!
+    public async Task<List<Employee>> SearchEmployeesAsync(string? name, Department? dept, decimal? minSalary, bool? isActive)
     {
-        // Start with all employees — this is an IEnumerable (lazy, not executed yet)
-        // JS: let query = employees  (but in C#, this is a lazy pipeline!)
-        IEnumerable<Employee> query = _employeeService.GetAll();
-
-        // Each .Where() ADDS a filter to the pipeline (doesn't execute)
-        // JS: if (name) result = result.filter(...)
+        // await = get the list from service (could be DB call in future)
+        var employees = await _employeeService.GetAllAsync();
+        IEnumerable<Employee> query = employees;
 
         if (!string.IsNullOrEmpty(name))
             query = query.Where(e => e.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
-            // Contains with OrdinalIgnoreCase = case-insensitive search
-            // JS: e.name.toLowerCase().includes(name.toLowerCase())
 
         if (dept.HasValue)
             query = query.Where(e => e.Department == dept.Value);
-            // dept.HasValue = check if nullable has a value (JS: dept !== undefined)
 
         if (minSalary.HasValue)
             query = query.Where(e => e.Salary >= minSalary.Value);
@@ -170,36 +160,27 @@ public class EmployeeReportService : IEmployeeReportService
         if (isActive.HasValue)
             query = query.Where(e => e.IsActive == isActive.Value);
 
-        // .ToList() = NOW execute all the chained filters at once
-        // DEFERRED EXECUTION: all Where() calls run in a SINGLE pass through the data
-        // JS runs each .filter() separately = multiple passes = slower
         return query.ToList();
     }
 
     // ─────────────────────────────────────────────────────────────────
     // 5. Select with Polymorphism (bonus report)
     // ─────────────────────────────────────────────────────────────────
-    // Select = JS .map() — transform each item into a new shape
-    // Combined with polymorphic CalculateBonus() — each type calculates differently
-    public List<object> GetBonusReport()
+    public async Task<List<object>> GetBonusReportAsync()
     {
-        return _employeeService.GetAll()
+        var employees = await _employeeService.GetAllAsync();
 
-            // Where = JS .filter() — only active employees
+        return employees
             .Where(e => e.IsActive)
-
-            // OrderByDescending = sort by bonus amount (highest first)
             .OrderByDescending(e => e.CalculateBonus())
-
-            // Select = JS .map() — shape each item
             .Select(e => new
             {
                 e.Id,
                 e.Name,
-                Type = e.GetType().Name,               // "Manager", "Developer", "Employee"
-                Role = e.GetRole(),                     // POLYMORPHISM
+                Type = e.GetType().Name,
+                Role = e.GetRole(),
                 e.Salary,
-                Bonus = e.CalculateBonus(),             // POLYMORPHISM — different per type
+                Bonus = e.CalculateBonus(),
                 TotalCompensation = e.Salary + e.CalculateBonus(),
                 BonusPercentage = Math.Round((double)(e.CalculateBonus() / e.Salary * 100), 1)
             })
@@ -209,21 +190,14 @@ public class EmployeeReportService : IEmployeeReportService
     // ─────────────────────────────────────────────────────────────────
     // 6. OrderBy + ThenBy (multi-column sort)
     // ─────────────────────────────────────────────────────────────────
-    // JS: .sort((a, b) => a.joinDate - b.joinDate) — only sorts by ONE key easily
-    // C#: .OrderBy().ThenBy() — chainable multi-column sort!
-    public List<object> GetJoiningTimeline()
+    public async Task<List<object>> GetJoiningTimelineAsync()
     {
-        return _employeeService.GetAll()
+        var employees = await _employeeService.GetAllAsync();
 
-            // OrderBy = primary sort (earliest first)
+        return employees
             .OrderBy(e => e.JoiningDate)
-
-            // ThenBy = secondary sort (if dates are same, sort by name)
-            // JS: you'd need a complex comparator function
             .ThenBy(e => e.Name)
-
-            // Select = transform to timeline view
-            .Select((e, index) => new       // Select with INDEX — (item, index) like JS .map((item, i) => ...)
+            .Select((e, index) => new
             {
                 Order = index + 1,
                 e.Name,
@@ -238,55 +212,40 @@ public class EmployeeReportService : IEmployeeReportService
     // ─────────────────────────────────────────────────────────────────
     // 7. Aggregate Functions (overall stats)
     // ─────────────────────────────────────────────────────────────────
-    // JS: you'd use multiple .reduce() calls
-    // C#: built-in .Sum(), .Average(), .Min(), .Max(), .Count() — no reduce needed!
-    public object GetSalaryStats()
+    public async Task<object> GetSalaryStatsAsync()
     {
-        var employees = _employeeService.GetAll();
+        var employees = await _employeeService.GetAllAsync();
 
         return new
         {
-            TotalEmployees = employees.Count,                    // JS: .length
-            ActiveEmployees = employees.Count(e => e.IsActive),  // Count with predicate = JS .filter().length
-
-            TotalSalaryBudget = employees.Sum(e => e.Salary),   // JS: .reduce((sum, e) => sum + e.salary, 0)
-            AverageSalary = employees.Average(e => e.Salary),   // JS: total / count (manual)
+            TotalEmployees = employees.Count,
+            ActiveEmployees = employees.Count(e => e.IsActive),
+            TotalSalaryBudget = employees.Sum(e => e.Salary),
+            AverageSalary = employees.Average(e => e.Salary),
             MedianSalary = GetMedian(employees.Select(e => e.Salary).OrderBy(s => s).ToList()),
-
-            HighestSalary = employees.Max(e => e.Salary),       // JS: Math.max(...salaries)
-            LowestSalary = employees.Min(e => e.Salary),        // JS: Math.min(...salaries)
-
-            HighestPaid = employees.MaxBy(e => e.Salary)?.Name,    // MaxBy = find item with max value
-            LowestPaid = employees.MinBy(e => e.Salary)?.Name,     // MinBy = find item with min value
-
-            // Any = JS .some() — does ANY item match?
+            HighestSalary = employees.Max(e => e.Salary),
+            LowestSalary = employees.Min(e => e.Salary),
+            HighestPaid = employees.MaxBy(e => e.Salary)?.Name,
+            LowestPaid = employees.MinBy(e => e.Salary)?.Name,
             HasInactiveEmployees = employees.Any(e => !e.IsActive),
-
-            // All = JS .every() — do ALL items match?
             AllHaveEmail = employees.All(e => !string.IsNullOrEmpty(e.Email)),
-
-            // Distinct departments
             DepartmentCount = employees.Select(e => e.Department).Distinct().Count()
-            // Distinct = JS [...new Set(arr)] — removes duplicates
         };
     }
 
     // ─────────────────────────────────────────────────────────────────
     // 8. Skip + Take (pagination)
     // ─────────────────────────────────────────────────────────────────
-    // JS: const page = items.slice((page-1) * size, page * size)
-    // C#: items.Skip((page-1) * size).Take(size)
-    // Skip = ignore first N items, Take = grab next N items
-    public object GetPaged(int page, int pageSize)
+    public async Task<object> GetPagedAsync(int page, int pageSize)
     {
-        var allEmployees = _employeeService.GetAll();
+        var allEmployees = await _employeeService.GetAllAsync();
         var totalCount = allEmployees.Count;
         var totalPages = (int)Math.Ceiling((double)totalCount / pageSize);
 
         var items = allEmployees
-            .OrderBy(e => e.Id)             // always sort before paging (consistent order)
-            .Skip((page - 1) * pageSize)    // skip previous pages
-            .Take(pageSize)                 // take only this page's items
+            .OrderBy(e => e.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(e => new
             {
                 e.Id,
@@ -297,8 +256,6 @@ public class EmployeeReportService : IEmployeeReportService
             })
             .ToList();
 
-        // Return data + metadata (like a typical REST API response)
-        // JS: { data: [...], meta: { page, pageSize, total, totalPages } }
         return new
         {
             Data = items,

@@ -44,111 +44,97 @@ app.UseHttpsRedirection();
 
 // ─── ENDPOINTS ───
 // DI auto-injects IEmployeeService into each handler
-// JS: app.get("/employees", (req, res) => res.json(service.getAll()))
+// async + await = non-blocking (thread released during I/O)
+// JS: app.get("/employees", async (req, res) => res.json(await service.getAll()))
 
-app.MapGet("/employees", (IEmployeeService service) =>
-    service.GetAll())
+app.MapGet("/employees", async (IEmployeeService service) =>
+    await service.GetAllAsync())
     .WithName("GetAllEmployees");
 
-app.MapGet("/employees/{id}", (int id, IEmployeeService service) =>
+app.MapGet("/employees/{id}", async (int id, IEmployeeService service) =>
 {
-    var employee = service.GetById(id);
+    var employee = await service.GetByIdAsync(id);
     return employee is not null ? Results.Ok(employee) : Results.NotFound();
 })
 .WithName("GetEmployeeById");
 
-app.MapPost("/employees", (Employee employee, IEmployeeService service) =>
+app.MapPost("/employees", async (Employee employee, IEmployeeService service) =>
 {
-    var created = service.Add(employee);
+    var created = await service.AddAsync(employee);
     return Results.Created($"/employees/{created.Id}", created);
 })
 .WithName("CreateEmployee");
 
-app.MapPut("/employees/{id}", (int id, Employee employee, IEmployeeService service) =>
+app.MapPut("/employees/{id}", async (int id, Employee employee, IEmployeeService service) =>
 {
-    var updated = service.Update(id, employee);
+    var updated = await service.UpdateAsync(id, employee);
     return updated is not null ? Results.Ok(updated) : Results.NotFound();
 })
 .WithName("UpdateEmployee");
 
-app.MapDelete("/employees/{id}", (int id, IEmployeeService service) =>
+app.MapDelete("/employees/{id}", async (int id, IEmployeeService service) =>
 {
-    return service.Delete(id) ? Results.NoContent() : Results.NotFound();
+    return await service.DeleteAsync(id) ? Results.NoContent() : Results.NotFound();
 })
 .WithName("DeleteEmployee");
 
 // POLYMORPHISM: each employee type returns different role & bonus
-app.MapGet("/employees/roles", (IEmployeeService service) =>
-    service.GetRolesAndBonuses())
+app.MapGet("/employees/roles", async (IEmployeeService service) =>
+    await service.GetRolesAndBonusesAsync())
     .WithName("GetRolesAndBonuses");
 
 // DELEGATE: lambda (e => ...) is a Func<Employee, bool> passed as parameter
-app.MapGet("/employees/high-salary", (IEmployeeService service) =>
-    service.Filter(e => e.Salary > 80000))
+app.MapGet("/employees/high-salary", async (IEmployeeService service) =>
+    await service.FilterAsync(e => e.Salary > 80000))
     .WithName("GetHighSalaryEmployees");
 
-app.MapGet("/employees/department/{dept}", (Department dept, IEmployeeService service) =>
-    service.Filter(e => e.Department == dept))
+app.MapGet("/employees/department/{dept}", async (Department dept, IEmployeeService service) =>
+    await service.FilterAsync(e => e.Department == dept))
     .WithName("GetByDepartment");
 
 // ─── LINQ REPORT ENDPOINTS ───
-// Each endpoint demonstrates a different LINQ technique
-// JS equivalent noted in each comment
+// Each endpoint demonstrates async + LINQ techniques
 
-// LINQ: GroupBy + Aggregate → department salary stats
-// JS: Object.groupBy() + reduce for stats
-app.MapGet("/reports/department-summary", (IEmployeeReportService reports) =>
-    reports.GetDepartmentSummary())
+app.MapGet("/reports/department-summary", async (IEmployeeReportService reports) =>
+    await reports.GetDepartmentSummaryAsync())
     .WithName("GetDepartmentSummary")
     .WithTags("LINQ Reports");
 
-// LINQ: GroupBy with computed key → salary bands
-app.MapGet("/reports/salary-bands", (IEmployeeReportService reports) =>
-    reports.GetSalaryDistribution())
+app.MapGet("/reports/salary-bands", async (IEmployeeReportService reports) =>
+    await reports.GetSalaryDistributionAsync())
     .WithName("GetSalaryDistribution")
     .WithTags("LINQ Reports");
 
-// LINQ: OrderByDescending + Take → top earners
-// JS: .sort((a,b) => b.salary - a.salary).slice(0, count)
-app.MapGet("/reports/top-earners", (int? count, IEmployeeReportService reports) =>
-    reports.GetTopEarners(count ?? 3))
+app.MapGet("/reports/top-earners", async (int? count, IEmployeeReportService reports) =>
+    await reports.GetTopEarnersAsync(count ?? 3))
     .WithName("GetTopEarners")
     .WithTags("LINQ Reports");
 
-// LINQ: Dynamic Where chaining → flexible search
-// JS: chain .filter() calls conditionally
-app.MapGet("/reports/search", (string? name, Department? dept, decimal? minSalary, bool? isActive,
+app.MapGet("/reports/search", async (string? name, Department? dept, decimal? minSalary, bool? isActive,
     IEmployeeReportService reports) =>
-    reports.SearchEmployees(name, dept, minSalary, isActive))
+    await reports.SearchEmployeesAsync(name, dept, minSalary, isActive))
     .WithName("SearchEmployees")
     .WithTags("LINQ Reports");
 
-// LINQ: Select + polymorphism → bonus report
-// JS: .filter().sort().map() chain
-app.MapGet("/reports/bonus", (IEmployeeReportService reports) =>
-    reports.GetBonusReport())
+app.MapGet("/reports/bonus", async (IEmployeeReportService reports) =>
+    await reports.GetBonusReportAsync())
     .WithName("GetBonusReport")
     .WithTags("LINQ Reports");
 
-// LINQ: OrderBy + ThenBy → multi-column sort
-// JS: complex .sort() comparator
-app.MapGet("/reports/timeline", (IEmployeeReportService reports) =>
-    reports.GetJoiningTimeline())
+app.MapGet("/reports/timeline", async (IEmployeeReportService reports) =>
+    await reports.GetJoiningTimelineAsync())
     .WithName("GetJoiningTimeline")
     .WithTags("LINQ Reports");
 
-// LINQ: Sum, Average, Min, Max, Count, Any, All → aggregate stats
-// JS: multiple .reduce() calls
-app.MapGet("/reports/salary-stats", (IEmployeeReportService reports) =>
-    reports.GetSalaryStats())
+app.MapGet("/reports/salary-stats", async (IEmployeeReportService reports) =>
+    await reports.GetSalaryStatsAsync())
     .WithName("GetSalaryStats")
     .WithTags("LINQ Reports");
 
-// LINQ: Skip + Take → pagination
-// JS: .slice((page-1)*size, page*size)
-app.MapGet("/reports/paged", (int? page, int? pageSize, IEmployeeReportService reports) =>
-    reports.GetPaged(page ?? 1, pageSize ?? 3))
+app.MapGet("/reports/paged", async (int? page, int? pageSize, IEmployeeReportService reports) =>
+    await reports.GetPagedAsync(page ?? 1, pageSize ?? 3))
     .WithName("GetPaged")
     .WithTags("LINQ Reports");
+    
 
 app.Run();

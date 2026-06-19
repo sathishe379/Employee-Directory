@@ -4,29 +4,30 @@ namespace EmployeeApi.Interfaces;
 
 // LINQ Report Service — demonstrates all major LINQ operations
 // Each method maps to a JS array method you already know
+// All methods return Task<T> — ready for async database queries
 public interface IEmployeeReportService
 {
     // GroupBy + Aggregate → department-wise salary stats
-    List<object> GetDepartmentSummary();
+    Task<List<object>> GetDepartmentSummaryAsync();
 
     // Custom range grouping → salary bands
-    List<object> GetSalaryDistribution();
+    Task<List<object>> GetSalaryDistributionAsync();
 
     // OrderByDescending + Take → top N earners
-    List<object> GetTopEarners(int count);
+    Task<List<object>> GetTopEarnersAsync(int count);
 
     // Dynamic Where chaining → flexible search
-    List<Employee> SearchEmployees(string? name, Department? dept, decimal? minSalary, bool? isActive);
+    Task<List<Employee>> SearchEmployeesAsync(string? name, Department? dept, decimal? minSalary, bool? isActive);
 
     // Select + polymorphic methods → bonus report
-    List<object> GetBonusReport();
+    Task<List<object>> GetBonusReportAsync();
 
     // OrderBy + Select → joining timeline
-    List<object> GetJoiningTimeline();
+    Task<List<object>> GetJoiningTimelineAsync();
 
     // Aggregate functions → overall stats
-    object GetSalaryStats();
+    Task<object> GetSalaryStatsAsync();
 
     // Skip + Take → pagination
-    object GetPaged(int page, int pageSize);
+    Task<object> GetPagedAsync(int page, int pageSize);
 }
